@@ -23,8 +23,6 @@ st.set_page_config(
 
 st.markdown("""
 
-/* PREMIUM DARK THEME */
-
 #MainMenu, footer, header {
     display: none !important;
 }
