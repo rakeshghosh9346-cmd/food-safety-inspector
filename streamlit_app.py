@@ -11,24 +11,18 @@ import datetime
 import uuid
 from fpdf import FPDF
 
-# PAGE CONFIG
+# ---------------- PAGE CONFIG ----------------
+
 st.set_page_config(
     page_title="SafeBite Food Safety Inspector",
     page_icon="🛡️",
     layout="wide"
 )
 
-st.set_option("client.toolbarMode", "minimal")
+# ---------------- PREMIUM UI ----------------
 
-# PREMIUM GREEN AND WHITE UI
 st.markdown("""
 <style>
-:root {
-    --sb-green:#16834A;
-    --sb-dark:#123B2A;
-    --sb-pale:#EAF7EF;
-}
-
 #MainMenu, footer, header {
     display:none !important;
 }
@@ -48,7 +42,7 @@ st.markdown("""
 .block-container {
     max-width:1180px;
     padding-top:1.5rem;
-    padding-bottom:3rem;
+    padding-bottom:2rem;
 }
 
 h1,h2,h3 {
@@ -84,10 +78,6 @@ h1,h2,h3 {
     box-shadow:0 5px 18px #154b2e0b;
 }
 
-.sb-card h3 {
-    margin-top:.3rem;
-}
-
 .sb-muted {
     color:#64786B;
     font-size:.92rem;
@@ -107,7 +97,6 @@ div.stButton > button:hover,
 div.stDownloadButton > button:hover {
     background:#11683B;
     color:white;
-    border:0;
 }
 
 [data-testid="stMetric"] {
@@ -117,36 +106,41 @@ div.stDownloadButton > button:hover {
     border-radius:15px;
 }
 
-/* MOBILE BOTTOM NAVIGATION */
+/* VERTICAL NAVIGATION BELOW HEADER */
+
 [data-testid="stRadio"] {
-    position:fixed;
-    left:0;
-    right:0;
-    bottom:0;
-    z-index:999;
-    background:#FFFFFF;
-    border-top:1px solid #DCECE1;
-    padding:10px 8px 8px;
-    box-shadow:0 -5px 18px #123B2A12;
+    position:relative !important;
+    background:transparent !important;
+    border:none !important;
+    box-shadow:none !important;
+    padding:8px 0 !important;
+    margin:0 0 15px 0 !important;
 }
 
 [data-testid="stRadio"] > label {
-    display:none;
+    display:none !important;
 }
 
 [data-testid="stRadio"] div[role="radiogroup"] {
-    justify-content:space-around;
-    gap:4px;
+    display:flex !important;
+    flex-direction:column !important;
+    gap:9px !important;
 }
 
-[data-testid="stRadio"] label {
-    flex:1;
-    justify-content:center;
-    font-size:.78rem;
+[data-testid="stRadio"] div[role="radiogroup"] label {
+    background:#FFFFFF;
+    border:1px solid #DCECE1;
+    border-radius:12px;
+    padding:12px 16px;
+    width:100%;
+    min-height:48px;
 }
 
-.block-container {
-    padding-bottom:6rem !important;
+[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    background:#EAF7EF;
+    border:1px solid #16834A;
+    color:#16834A;
+    font-weight:700;
 }
 
 @media (max-width:600px) {
@@ -162,13 +156,16 @@ div.stDownloadButton > button:hover {
 """, unsafe_allow_html=True)
 
 
+# ---------------- CONSTANTS ----------------
+
 FRESHNESS = [
     "Fit for Consumption (Safe)",
     "Unfit for Consumption (Spoiled / Risk Detected)"
 ]
 
 
-# FOOD DETECTION MODEL
+# ---------------- FOOD DETECTION MODEL ----------------
+
 @st.cache_resource
 def load_food_detector():
 
@@ -178,12 +175,11 @@ def load_food_detector():
 
     model.eval()
 
-    categories = weights.meta["categories"]
-
-    return model, categories
+    return model, weights.meta["categories"]
 
 
-# FOOD QUALITY MODEL
+# ---------------- FOOD QUALITY MODEL ----------------
+
 class MultiTaskFoodModel(nn.Module):
 
     def __init__(self, num_cuisines=7, num_freshness=2):
@@ -198,15 +194,9 @@ class MultiTaskFoodModel(nn.Module):
 
         self.backbone.classifier = nn.Identity()
 
-        self.cuisine_head = nn.Linear(
-            in_features,
-            num_cuisines
-        )
+        self.cuisine_head = nn.Linear(in_features, num_cuisines)
 
-        self.freshness_head = nn.Linear(
-            in_features,
-            num_freshness
-        )
+        self.freshness_head = nn.Linear(in_features, num_freshness)
 
     def forward(self, x):
 
@@ -237,13 +227,10 @@ def load_quality_model():
             if isinstance(state, dict) and "state_dict" in state:
                 state = state["state_dict"]
 
-            model.load_state_dict(
-                state,
-                strict=False
-            )
+            model.load_state_dict(state, strict=False)
 
-        except Exception:
-            pass
+        except Exception as e:
+            st.warning(f"Custom model weights could not load: {e}")
 
     model.eval()
 
@@ -255,7 +242,8 @@ detector_model, imagenet_classes = load_food_detector()
 quality_model = load_quality_model()
 
 
-# IMAGE TRANSFORMATION
+# ---------------- IMAGE TRANSFORMATION ----------------
+
 transform = transforms.Compose([
     transforms.Resize((224, 224)),
     transforms.ToTensor(),
@@ -266,7 +254,8 @@ transform = transforms.Compose([
 ])
 
 
-# FOOD KEYWORDS
+# ---------------- FOOD KEYWORDS ----------------
+
 FOOD_KEYWORDS = {
     "food", "dish", "meal", "soup", "curry", "pizza", "burger",
     "bread", "fruit", "vegetable", "meat", "poultry", "chicken",
@@ -288,20 +277,14 @@ def verify_is_food(tensor_img):
 
         probs = torch.softmax(logits, dim=1)[0]
 
-        top_indices = torch.topk(
-            probs,
-            k=5
-        ).indices.tolist()
+        top_indices = torch.topk(probs, k=5).indices.tolist()
 
     for idx in top_indices:
 
         label = imagenet_classes[idx].lower().replace("_", " ")
 
-        for kw in FOOD_KEYWORDS:
-
-            if kw in label:
-
-                return True, label
+        if any(word in label for word in FOOD_KEYWORDS):
+            return True, label
 
     detected_label = (
         imagenet_classes[top_indices[0]]
@@ -312,7 +295,8 @@ def verify_is_food(tensor_img):
     return False, detected_label
 
 
-# VISUAL DECAY ANALYSIS
+# ---------------- VISUAL DECAY ANALYSIS ----------------
+
 def analyze_visual_decay(image_pil):
 
     img_rgb = np.array(
@@ -364,7 +348,8 @@ def analyze_visual_decay(image_pil):
     return spoilage_score, reasons
 
 
-# PDF REPORT GENERATION
+# ---------------- PDF REPORT ----------------
+
 def generate_pdf_report(
     audit_id,
     timestamp,
@@ -377,10 +362,7 @@ def generate_pdf_report(
 
     pdf = FPDF(format="A4")
 
-    pdf.set_auto_page_break(
-        auto=True,
-        margin=15
-    )
+    pdf.set_auto_page_break(auto=True, margin=15)
 
     pdf.add_page()
 
@@ -393,8 +375,7 @@ def generate_pdf_report(
     pdf.set_font("Helvetica", "B", 18)
 
     pdf.cell(
-        0,
-        14,
+        0, 14,
         "FOOD QUALITY & HYGIENE AUDIT REPORT",
         align="C",
         new_x="LMARGIN",
@@ -404,8 +385,7 @@ def generate_pdf_report(
     pdf.set_font("Helvetica", size=10)
 
     pdf.cell(
-        0,
-        6,
+        0, 6,
         "SafeBite Automated Visual Inspection",
         align="C",
         new_x="LMARGIN",
@@ -430,8 +410,6 @@ def generate_pdf_report(
 
     pdf.set_draw_color(*status_fg)
 
-    pdf.set_line_width(0.5)
-
     pdf.rect(15, 42, 180, 16, "DF")
 
     pdf.set_xy(15, 44)
@@ -441,14 +419,13 @@ def generate_pdf_report(
     pdf.set_font("Helvetica", "B", 14)
 
     summary_text = (
-        "PASSED: Fit for Consumption"
+        "PASSED: Visual Screening"
         if is_fit
-        else "WARNING: Unfit / Spoilage Risk"
+        else "WARNING: Spoilage Risk"
     )
 
     pdf.cell(
-        180,
-        12,
+        180, 12,
         summary_text,
         align="C",
         new_x="LMARGIN",
@@ -462,8 +439,7 @@ def generate_pdf_report(
     pdf.set_font("Helvetica", "B", 11)
 
     pdf.cell(
-        0,
-        8,
+        0, 8,
         "Inspection Metadata:",
         new_x="LMARGIN",
         new_y="NEXT"
@@ -477,7 +453,7 @@ def generate_pdf_report(
         ("Inspection Type", "Visual Image Screening")
     ]
 
-    for label, val in metadata:
+    for label, value in metadata:
 
         pdf.set_fill_color(248, 250, 252)
 
@@ -486,8 +462,7 @@ def generate_pdf_report(
         pdf.set_text_color(71, 85, 105)
 
         pdf.cell(
-            55,
-            8,
+            55, 8,
             f"  {label}",
             border=1,
             fill=True
@@ -500,9 +475,8 @@ def generate_pdf_report(
         pdf.set_text_color(15, 23, 42)
 
         pdf.cell(
-            125,
-            8,
-            f"  {val}",
+            125, 8,
+            f"  {value}",
             border=1,
             fill=True,
             new_x="LMARGIN",
@@ -513,11 +487,8 @@ def generate_pdf_report(
 
     pdf.set_font("Helvetica", "B", 11)
 
-    pdf.set_text_color(30, 41, 59)
-
     pdf.cell(
-        0,
-        8,
+        0, 8,
         "Photographic Sample Evidence:",
         new_x="LMARGIN",
         new_y="NEXT"
@@ -525,22 +496,13 @@ def generate_pdf_report(
 
     img_buf = io.BytesIO()
 
-    image_pil.save(
-        img_buf,
-        format="JPEG",
-        quality=90
-    )
+    image_pil.save(img_buf, format="JPEG", quality=90)
 
     img_buf.seek(0)
 
     current_y = pdf.get_y()
 
-    pdf.image(
-        img_buf,
-        x=15,
-        y=current_y,
-        w=75
-    )
+    pdf.image(img_buf, x=15, y=current_y, w=75)
 
     pdf.set_y(current_y + 60)
 
@@ -548,11 +510,8 @@ def generate_pdf_report(
 
     pdf.set_font("Helvetica", "B", 11)
 
-    pdf.set_text_color(30, 41, 59)
-
     pdf.cell(
-        0,
-        8,
+        0, 8,
         "Visual Observations:",
         new_x="LMARGIN",
         new_y="NEXT"
@@ -560,66 +519,47 @@ def generate_pdf_report(
 
     pdf.set_font("Helvetica", "", 10)
 
-    pdf.set_text_color(51, 65, 85)
+    if reasons:
 
-    if is_fit:
-
-        diagnostics = (
-            "The visual screening did not flag the sample. "
-            "This result does not confirm microbiological safety."
-        )
+        diagnostics = " ".join(reasons)
 
     else:
 
-        obs_text = (
-            " ".join(reasons)
-            if reasons
-            else "Visual discoloration detected."
-        )
+        diagnostics = "No obvious visual warning was detected."
 
-        diagnostics = (
-            f"Visual observations: {obs_text}\n"
-            "Please avoid consuming questionable food. "
-            "Image analysis cannot confirm the presence of microbes."
-        )
+    pdf.multi_cell(180, 6, diagnostics)
 
-    pdf.multi_cell(
-        180,
-        6,
-        diagnostics
-    )
-
-    pdf.set_y(275)
+    pdf.ln(5)
 
     pdf.set_font("Helvetica", "I", 8)
 
-    pdf.set_text_color(148, 163, 184)
-
-    pdf.cell(
-        0,
-        5,
-        "Generated by SafeBite Food Safety Inspector",
-        align="C"
+    pdf.multi_cell(
+        180, 5,
+        "Disclaimer: This is an AI-assisted visual screening "
+        "report only. It cannot detect bacteria, toxins, or "
+        "confirm that food is safe to consume."
     )
 
     return bytes(pdf.output())
 
 
-# SESSION STORAGE
-if "safe_bite_report" not in st.session_state:
+# ---------------- SESSION STORAGE ----------------
 
+if "safe_bite_report" not in st.session_state:
     st.session_state.safe_bite_report = None
 
 if "safe_bite_pdf" not in st.session_state:
-
     st.session_state.safe_bite_pdf = None
 
 if "safe_bite_image" not in st.session_state:
-
     st.session_state.safe_bite_image = None
 
+if "safe_bite_history" not in st.session_state:
+    st.session_state.safe_bite_history = []
 
-# PREMIUM HEADER
+
+# ---------------- PREMIUM HEADER ----------------
+
 st.markdown("""
 <div class="sb-hero">
   <div class="sb-eyebrow">FOOD QUALITY • VISUAL SCREENING</div>
@@ -629,7 +569,8 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# MOBILE BOTTOM NAVIGATION
+# ---------------- VERTICAL NAVIGATION ----------------
+
 page = st.radio(
     "Navigation",
     [
@@ -637,24 +578,27 @@ page = st.radio(
         "Camera & Upload",
         "AI Result",
         "Reports",
+        "History",
         "About"
     ],
     format_func=lambda item: {
-        "Home": "🏠 Home",
-        "Camera & Upload": "📷 Camera",
-        "AI Result": "🔬 Result",
-        "Reports": "📄 Reports",
-        "About": "ℹ️ About"
+        "Home": "🏠  Home",
+        "Camera & Upload": "📷  Camera",
+        "AI Result": "🔬  Result",
+        "Reports": "📄  Reports",
+        "History": "🕘  History",
+        "About": "ℹ️  About"
     }[item],
-    horizontal=True,
-    key="safe_bite_bottom_navigation",
+    horizontal=False,
+    key="safe_bite_vertical_navigation",
     label_visibility="collapsed"
 )
 
 st.divider()
 
 
-# HOME PAGE
+# ---------------- HOME PAGE ----------------
+
 if page == "Home":
 
     st.subheader("Welcome to SafeBite")
@@ -663,103 +607,68 @@ if page == "Home":
         "Your workspace for AI-assisted food image screening."
     )
 
-    home_a, home_b, home_c = st.columns(3)
+    col1, col2, col3 = st.columns(3)
 
-    with home_a:
+    with col1:
 
         st.markdown("""
         <div class="sb-card">
         <h3>📷 Camera & Upload</h3>
-        <p class="sb-muted">
-        Capture a photo or upload an existing food image.
-        </p>
+        <p class="sb-muted">Capture a photo or upload an existing food image.</p>
         </div>
         """, unsafe_allow_html=True)
 
-    with home_b:
+    with col2:
 
         st.markdown("""
         <div class="sb-card">
         <h3>🔬 AI Result</h3>
-        <p class="sb-muted">
-        Review the latest screening result and visual observations.
-        </p>
+        <p class="sb-muted">Review the latest screening result.</p>
         </div>
         """, unsafe_allow_html=True)
 
-    with home_c:
+    with col3:
 
         st.markdown("""
         <div class="sb-card">
-        <h3>📄 PDF Report</h3>
-        <p class="sb-muted">
-        Download a PDF record of your latest inspection.
-        </p>
+        <h3>📄 Reports</h3>
+        <p class="sb-muted">Download your inspection report.</p>
         </div>
         """, unsafe_allow_html=True)
 
     st.write(
         "Inspect a food sample using your camera or upload "
-        "an existing image. Your latest inspection result "
-        "and PDF report will be available in Reports."
+        "an existing image. Your latest result and PDF report "
+        "will be available in Reports."
     )
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        with st.container(border=True):
-
-            st.markdown("### 📷 Camera Inspection")
-
-            st.write(
-                "Open the camera only when you choose "
-                "the Camera & Upload section."
-            )
-
-    with col2:
-
-        with st.container(border=True):
-
-            st.markdown("### 📄 Inspection Reports")
-
-            st.write(
-                "View your latest result and download "
-                "its PDF report."
-            )
 
     st.markdown("### How it works")
 
     st.markdown("""
-    1. Open **Camera & Upload**.
-    2. Take a food photo or choose an image.
-    3. Tap **Inspect Food** to run the AI analysis.
-    4. Open **Reports** to view the result and download the PDF.
+    1. Open Camera.
+    2. Take a food photo or upload an image.
+    3. Tap Inspect Food.
+    4. View the AI Result.
+    5. Download your report from Reports.
     """)
 
-    st.info(
-        "Camera access is not requested on this Home page. "
-        "It is requested only when you open Camera & Upload."
-    )
 
+# ---------------- CAMERA PAGE ----------------
 
-# CAMERA & UPLOAD PAGE
 elif page == "Camera & Upload":
 
-    st.subheader("Food Sample")
+    st.subheader("📷 Food Sample")
 
     st.write(
-        "Take a photo now, or upload an existing JPG or PNG image."
+        "Take a photo or upload an existing JPG or PNG image."
     )
 
     camera_input = st.camera_input(
         "Open camera and take a food photo"
     )
 
-    st.markdown("**Or upload an image**")
-
     file_input = st.file_uploader(
-        "Choose a food image",
+        "Or upload a food image",
         type=["jpg", "jpeg", "png"],
         key="safe_bite_image_upload"
     )
@@ -783,39 +692,30 @@ elif page == "Camera & Upload":
         if st.button(
             "🔍 Inspect Food",
             type="primary",
-            use_container_width=True,
-            key="safe_bite_inspect_button"
+            use_container_width=True
         ):
 
             tensor_img = transform(image).unsqueeze(0)
 
-            with st.spinner(
-                "Checking whether the image contains food..."
-            ):
+            with st.spinner("Checking food image..."):
 
                 is_food, detected_item = verify_is_food(tensor_img)
 
             if not is_food:
 
                 st.error(
-                    f"Invalid target detected: {detected_item}. "
-                    "Please select a photo of food, fruit, vegetables, or a meal."
+                    f"Food image not identified: {detected_item}"
                 )
 
             else:
 
-                with st.spinner(
-                    "Analyzing food quality and visual condition..."
-                ):
+                with st.spinner("Analyzing visual condition..."):
 
                     with torch.no_grad():
 
                         _, f_logits = quality_model(tensor_img)
 
-                        f_probs = torch.softmax(
-                            f_logits,
-                            dim=1
-                        )[0]
+                        f_probs = torch.softmax(f_logits, dim=1)[0]
 
                         f_idx = torch.argmax(
                             f_logits,
@@ -829,7 +729,6 @@ elif page == "Camera & Upload":
                     if decay_score > 0.3 or f_idx == 1:
 
                         is_fit = False
-
                         f_pred = FRESHNESS[1]
 
                         final_conf = max(
@@ -840,7 +739,6 @@ elif page == "Camera & Upload":
                     else:
 
                         is_fit = True
-
                         f_pred = FRESHNESS[0]
 
                         final_conf = model_conf * 100
@@ -861,14 +759,17 @@ elif page == "Camera & Upload":
                     image
                 )
 
-                st.session_state.safe_bite_report = {
+                report_data = {
                     "audit_id": audit_id,
                     "timestamp": timestamp,
                     "verdict": f_pred,
                     "confidence": final_conf,
                     "is_fit": is_fit,
-                    "reasons": reasons
+                    "reasons": reasons,
+                    "detected": detected_item
                 }
+
+                st.session_state.safe_bite_report = report_data
 
                 st.session_state.safe_bite_pdf = pdf_bytes
 
@@ -880,241 +781,215 @@ elif page == "Camera & Upload":
                     quality=90
                 )
 
-                st.session_state.safe_bite_image = (
-                    image_buffer.getvalue()
-                )
+                st.session_state.safe_bite_image = image_buffer.getvalue()
+
+                history_item = {
+                    "audit_id": audit_id,
+                    "timestamp": timestamp,
+                    "verdict": f_pred,
+                    "confidence": final_conf
+                }
+
+                st.session_state.safe_bite_history.append(history_item)
 
                 st.success(
-                    "Inspection completed. Open AI Result to review the result, or Reports to download the PDF."
+                    "Inspection completed! Open AI Result or Reports."
                 )
 
     else:
 
-        st.info(
-            "No image selected yet. Use the camera or "
-            "upload an image to begin."
-        )
+        st.info("Please take a photo or upload an image.")
 
 
-# AI RESULT PAGE
+# ---------------- AI RESULT PAGE ----------------
+
 elif page == "AI Result":
 
-    st.subheader("AI Inspection Result")
+    st.subheader("🔬 AI Inspection Result")
 
     report = st.session_state.safe_bite_report
 
     if report is None:
 
         st.info(
-            "No result is available yet. Open Camera & Upload "
-            "and inspect a food image first."
+            "No result available. Inspect an image from Camera first."
         )
 
     else:
 
         st.caption(
-            f"Audit ID: {report['audit_id']}  •  {report['timestamp']}"
+            f"Audit ID: {report['audit_id']} • {report['timestamp']}"
         )
 
         if report["is_fit"]:
 
-            st.success(
-                "✅ Visual screening did not flag this sample"
-            )
-
-            st.write(
-                "This does not guarantee that the food is safe to consume."
-            )
+            st.success("✅ No obvious visual warning detected")
 
         else:
 
-            st.error(
-                "⚠️ Visual spoilage risk detected"
-            )
-
-            st.write(
-                "Avoid consuming questionable food. "
-                "Image-only analysis cannot confirm food safety."
-            )
+            st.error("⚠️ Visual spoilage risk detected")
 
         st.metric(
-            "Model confidence",
+            "Model Confidence",
             f"{report['confidence']:.1f}%"
         )
 
         if report["reasons"]:
 
-            st.markdown("**Visual observations**")
+            st.markdown("### Visual Observations")
 
             for reason in report["reasons"]:
-
-                st.write(f"• {reason}")
+                st.write("• " + reason)
 
         if st.session_state.safe_bite_image is not None:
 
-            st.markdown("**Inspected sample**")
-
             st.image(
                 st.session_state.safe_bite_image,
-                width=420
+                caption="Inspected Food Image",
+                use_container_width=True
             )
 
         st.warning(
-            "SafeBite performs visual screening only. "
-            "It cannot detect or rule out bacteria, toxins, "
-            "or other invisible hazards."
+            "Visual screening cannot detect bacteria, toxins, "
+            "or guarantee food safety."
         )
 
 
-# ABOUT PAGE
-elif page == "About":
+# ---------------- REPORTS PAGE ----------------
 
-    st.subheader("About SafeBite")
-
-    st.write(
-        "SafeBite Food Safety Inspector is an AI-assisted "
-        "application for visual food-image screening."
-    )
-
-    st.markdown("""
-    **Features**
-
-    - Camera capture and image upload
-    - AI-assisted food image classification
-    - Basic visual discoloration screening
-    - Downloadable PDF inspection report
-    """)
-
-    st.warning(
-        "This application is not a laboratory test or certified "
-        "food-safety assessment. A photo cannot establish "
-        "microbiological safety."
-    )
-
-    st.caption(
-        "Developed by Rakesh Ghosh & Sayantan Chakraborty"
-    )
-
-
-# REPORTS PAGE
 elif page == "Reports":
 
-    st.subheader("Inspection Reports")
+    st.subheader("📄 Inspection Reports")
 
     report = st.session_state.safe_bite_report
-
-    if report is not None:
-
-        st.markdown("### Latest AI Result")
-
-        if report["is_fit"]:
-
-            st.success(
-                "✅ Visual screening did not flag this sample"
-            )
-
-        else:
-
-            st.error(
-                "⚠️ Visual spoilage risk detected"
-            )
-
-        st.metric(
-            "Model confidence",
-            f"{report['confidence']:.1f}%"
-        )
-
-        for reason in report["reasons"]:
-
-            st.write(f"• {reason}")
-
-        if st.session_state.safe_bite_image is not None:
-
-            st.image(
-                st.session_state.safe_bite_image,
-                width=420
-            )
-
-        st.warning(
-            "Visual screening cannot detect or rule out bacteria, "
-            "toxins, or other invisible hazards."
-        )
-
-        st.divider()
 
     if report is None:
 
         st.info(
-            "No inspection report is available yet. "
-            "Go to Camera & Upload and inspect a food image first."
+            "No reports available. First inspect a food image."
         )
 
     else:
 
-        st.markdown(
-            f"**Audit ID:** `{report['audit_id']}`"
-        )
+        st.markdown("### Latest Inspection")
 
-        st.markdown(
-            f"**Inspection time:** {report['timestamp']}"
-        )
+        st.write(f"**Audit ID:** {report['audit_id']}")
 
-        st.divider()
+        st.write(f"**Date:** {report['timestamp']}")
+
+        st.write(f"**Detected Food:** {report['detected']}")
 
         if report["is_fit"]:
 
-            st.success("✅ NO VISUAL SPOILAGE FLAG")
-
-            st.markdown(
-                "**Result:** Visual screening did not flag the sample. "
-                "This is not a guarantee of food safety."
-            )
+            st.success("No obvious visual warning detected.")
 
         else:
 
-            st.error("⚠️ VISUAL SPOILAGE RISK")
-
-            st.markdown(
-                "**Result:** Visual spoilage risk detected. "
-                "Do not rely on an image-only assessment "
-                "to determine food safety."
-            )
+            st.error("Visual spoilage risk detected.")
 
         st.metric(
-            label="Model Confidence",
-            value=f"{report['confidence']:.1f}%"
+            "Model Confidence",
+            f"{report['confidence']:.1f}%"
         )
 
-        if report["reasons"]:
-
-            st.markdown("**Visual observations**")
-
-            for reason in report["reasons"]:
-
-                st.write(f"• {reason}")
+        for reason in report["reasons"]:
+            st.write("• " + reason)
 
         if st.session_state.safe_bite_image is not None:
 
-            st.markdown("**Inspected Sample**")
-
             st.image(
                 st.session_state.safe_bite_image,
+                caption="Inspection Sample",
                 use_container_width=True
             )
 
         if st.session_state.safe_bite_pdf is not None:
 
             st.download_button(
-                label="⬇️ Download Inspection Report (PDF)",
+                "⬇️ Download PDF Report",
                 data=st.session_state.safe_bite_pdf,
-                file_name=(
-                    f"SafeBite_Audit_{report['audit_id']}.pdf"
-                ),
+                file_name=f"SafeBite_{report['audit_id']}.pdf",
                 mime="application/pdf",
                 use_container_width=True
             )
 
     st.caption(
-        "Reports are kept in the current Streamlit session. "
-        "They are not permanently stored in a database."
+        "Reports are currently stored only in the active session."
     )
+
+
+# ---------------- HISTORY PAGE ----------------
+
+elif page == "History":
+
+    st.subheader("🕘 Inspection History")
+
+    history = st.session_state.safe_bite_history
+
+    if not history:
+
+        st.info("No inspection history available yet.")
+
+    else:
+
+        for item in reversed(history):
+
+            with st.container(border=True):
+
+                st.write(f"**Audit ID:** {item['audit_id']}")
+
+                st.write(f"**Date:** {item['timestamp']}")
+
+                st.write(f"**Result:** {item['verdict']}")
+
+                st.write(
+                    f"**Confidence:** {item['confidence']:.1f}%"
+                )
+
+    st.caption(
+        "History is session-based and will reset when the session ends."
+    )
+
+
+# ---------------- ABOUT PAGE ----------------
+
+elif page == "About":
+
+    st.subheader("ℹ️ About SafeBite")
+
+    st.write("""
+    SafeBite Food Safety Inspector is an AI-assisted
+    food image screening application.
+    """)
+
+    st.markdown("""
+    **Features**
+
+    - Camera capture
+    - Food image upload
+    - AI-assisted food classification
+    - Visual discoloration screening
+    - PDF inspection reports
+    - Inspection history
+    """)
+
+    st.markdown("""
+    **Developers**
+
+    Rakesh Ghosh & Sayantan Chakraborty
+    """)
+
+    st.warning(
+        "SafeBite is not a laboratory test or certified "
+        "food-safety assessment. Image analysis cannot "
+        "detect invisible bacteria or toxins."
+    )
+
+
+# ---------------- FOOTER ----------------
+
+st.divider()
+
+st.caption(
+    "© SafeBite Food Safety Inspector | AI-assisted visual screening"
+)
