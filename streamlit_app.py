@@ -22,138 +22,141 @@ st.set_page_config(
 # ---------------- PREMIUM UI ----------------
 
 st.markdown("""
-<style>
-#MainMenu, footer, header {
-    display:none !important;
-}
 
-[data-testid="stToolbar"],
-[data-testid="stDecoration"],
-[data-testid="stStatusWidget"],
-.stDeployButton {
-    display:none !important;
+/* PREMIUM DARK THEME */
+
+#MainMenu, footer, header {
+    display: none !important;
 }
 
 .stApp {
-    background:linear-gradient(180deg,#F3FAF5 0%,#FFFFFF 48%);
-    color:#183329;
+    background: #111B17 !important;
+    color: #E8F5EC !important;
 }
 
 .block-container {
-    max-width:1180px;
-    padding-top:1.5rem;
-    padding-bottom:2rem;
+    max-width: 1180px;
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
 }
 
-h1,h2,h3 {
-    color:#123B2A !important;
+h1, h2, h3, p, label, li {
+    color: #E8F5EC !important;
 }
 
 .sb-hero {
-    background:linear-gradient(120deg,#0F6B3D,#1C9858);
-    padding:2rem 2.2rem;
-    border-radius:22px;
-    color:white;
-    margin-bottom:1.2rem;
-    box-shadow:0 10px 28px #14532d20;
+    background: linear-gradient(120deg,#064E32,#16834A);
+    padding: 2rem 2.2rem;
+    border-radius: 22px;
+    color: white;
+    margin-bottom: 1.2rem;
 }
 
-.sb-hero h1,.sb-hero p,.sb-hero span {
-    color:white !important;
+.sb-hero h1, .sb-hero p, .sb-hero span {
+    color: white !important;
 }
 
 .sb-eyebrow {
-    font-size:.76rem;
-    letter-spacing:.14em;
-    font-weight:700;
-    opacity:.85;
+    color: #D1FAE5 !important;
+    font-size: .76rem;
+    letter-spacing: .14em;
+    font-weight: 700;
 }
 
 .sb-card {
-    background:white;
-    border:1px solid #DFECE3;
-    border-radius:18px;
-    padding:1.2rem;
-    min-height:145px;
-    box-shadow:0 5px 18px #154b2e0b;
+    background: #1C2923 !important;
+    border: 1px solid #31513F !important;
+    border-radius: 18px;
+    padding: 1.2rem;
+    min-height: 145px;
+    color: white !important;
 }
 
 .sb-muted {
-    color:#64786B;
-    font-size:.92rem;
+    color: #B8C9BE !important;
+    font-size: .92rem;
 }
+
+/* VERTICAL NAVIGATION */
+
+[data-testid="stRadio"] {
+    position: relative !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 8px 0 !important;
+    margin: 0 0 15px 0 !important;
+}
+
+[data-testid="stRadio"] > label {
+    display: none !important;
+}
+
+[data-testid="stRadio"] div[role="radiogroup"] {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 9px !important;
+}
+
+[data-testid="stRadio"] div[role="radiogroup"] label {
+    background: #1C2923 !important;
+    border: 1px solid #31513F !important;
+    border-radius: 12px;
+    padding: 12px 16px;
+    width: 100%;
+    min-height: 48px;
+    color: #E8F5EC !important;
+}
+
+[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    background: #174D32 !important;
+    border: 1px solid #4ADE80 !important;
+    color: #4ADE80 !important;
+    font-weight: 700;
+}
+
+/* INPUT BOXES */
+
+[data-testid="stFileUploader"],
+[data-testid="stCameraInput"],
+[data-testid="stMetric"] {
+    background: #1C2923 !important;
+    border: 1px solid #31513F !important;
+    border-radius: 14px;
+}
+
+/* BUTTONS */
 
 div.stButton > button,
 div.stDownloadButton > button {
-    background:#16834A;
-    color:white;
-    border:0;
-    border-radius:11px;
-    font-weight:700;
-    min-height:2.7rem;
+    background: #16834A !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 11px;
+    font-weight: 700;
 }
 
 div.stButton > button:hover,
 div.stDownloadButton > button:hover {
-    background:#11683B;
-    color:white;
+    background: #11683B !important;
+    color: white !important;
 }
 
-[data-testid="stMetric"] {
-    background:white;
-    border:1px solid #DFECE3;
-    padding:1rem;
-    border-radius:15px;
+/* DIVIDER */
+
+hr {
+    border-color: #31513F !important;
 }
 
-/* VERTICAL NAVIGATION BELOW HEADER */
-
-[data-testid="stRadio"] {
-    position:relative !important;
-    background:transparent !important;
-    border:none !important;
-    box-shadow:none !important;
-    padding:8px 0 !important;
-    margin:0 0 15px 0 !important;
-}
-
-[data-testid="stRadio"] > label {
-    display:none !important;
-}
-
-[data-testid="stRadio"] div[role="radiogroup"] {
-    display:flex !important;
-    flex-direction:column !important;
-    gap:9px !important;
-}
-
-[data-testid="stRadio"] div[role="radiogroup"] label {
-    background:#FFFFFF;
-    border:1px solid #DCECE1;
-    border-radius:12px;
-    padding:12px 16px;
-    width:100%;
-    min-height:48px;
-}
-
-[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
-    background:#EAF7EF;
-    border:1px solid #16834A;
-    color:#16834A;
-    font-weight:700;
-}
-
-@media (max-width:600px) {
+@media (max-width: 600px) {
     .sb-hero {
-        padding:1.25rem;
+        padding: 1.25rem;
     }
 
     .sb-hero h1 {
-        font-size:1.55rem;
+        font-size: 1.55rem;
     }
 }
-</style>
-""", unsafe_allow_html=True)
 
 
 # ---------------- CONSTANTS ----------------
