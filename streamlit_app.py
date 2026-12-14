@@ -624,21 +624,23 @@ if "safe_bite_history" not in st.session_state:
 
 # ---------------- PREMIUM HEADER ----------------
 
-st.markdown("""
-<div class="sb-hero">
-    <div class="sb-eyebrow">
-        FOOD QUALITY • VISUAL SCREENING
+st.markdown(
+    """
+    <div class="sb-hero">
+        <div class="sb-eyebrow">
+            FOOD QUALITY • VISUAL SCREENING
+        </div>
+
+        <h1>🛡️ SafeBite Food Safety Inspector</h1>
+
+        <p>
+            AI-assisted visual inspection to help you
+            make more informed food choices.
+        </p>
     </div>
-
-    <h1>🛡️ SafeBite Food Safety Inspector</h1>
-
-    <p>
-        AI-assisted visual inspection to help you
-        make more informed food choices.
-    </p>
-</div>
-""", unsafe_allow_html=True)
-
+    """,
+    unsafe_allow_html=True
+)
 
 # ---------------- VERTICAL NAVIGATION ----------------
 
